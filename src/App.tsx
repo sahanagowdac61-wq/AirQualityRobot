@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-
+import { database, auth } from './firebase';
+import { ref, onValue } from 'firebase/database';
+import { signInAnonymously } from 'firebase/auth';
 const pages = ['Dashboard', 'Robot Control', 'Air Quality Map', 'Sensor Monitoring', 'Alerts', 'Analytics', 'Settings']
 
 const sensors = [
@@ -48,6 +50,25 @@ function Chart({ data, color }: { data: number[]; color: string }) {
 }
 
 export default function App() {
+  useEffect(() => {
+  signInAnonymously(auth).catch((error) => {
+    console.error('Firebase sign-in failed:', error);
+  });
+}, []);
+  const [liveSensorData, setLiveSensorData] = useState<any>(null);
+ useEffect(() => {
+  const sensorRef = ref(database, 'sensorData');
+
+  const unsubscribe = onValue(sensorRef, (snapshot) => {
+    if (snapshot.exists()) {
+      setLiveSensorData(snapshot.val());
+    } else {
+      setLiveSensorData(null);
+    }
+  });
+
+  return () => unsubscribe();
+}, []);
   const [page, setPage] = useState('Dashboard')
   const [history, setHistory] = useState<History>(startHistory)
   const [command, setCommand] = useState('Stopped')
@@ -62,7 +83,27 @@ export default function App() {
     return () => clearInterval(timer)
   }, [])
 
-  const latest = (key: string) => history[key][history[key].length - 1]
+  const latest = (key: string): number => {
+  if (liveSensorData) {
+    const keyMap: Record<string, string[]> = {
+      aqi: ['aqi'],
+      t: ['temperature', 'temp', 't'],
+      h: ['humidity', 'h'],
+      gas: ['gas', 'mq135', 'gasPpm'],
+      p25: ['pm25', 'pm2_5', 'p25'],
+      p10: ['pm10', 'p10'],
+    };
+
+    for (const firebaseKey of keyMap[key] || []) {
+      const value = Number(liveSensorData[firebaseKey]);
+      if (liveSensorData[firebaseKey] !== undefined && Number.isFinite(value)) {
+        return value;
+      }
+    }
+  }
+
+  return 0;
+};
   const gasHigh = latest('gas') > limit
 
   useEffect(() => {
@@ -101,7 +142,12 @@ export default function App() {
       <main>
         <header>
           <h1>{page}</h1>
-          <span className="badge">DEMO MODE: no hardware connected</span>
+         <header>
+  <h1>{page}</h1>
+  <span className="badge">
+    {liveSensorData ? 'FIREBASE CONNECTED' : 'WAITING FOR SENSOR DATA'}
+  </span>
+</header>
         </header>
 
         {page === 'Dashboard' && (
@@ -116,7 +162,7 @@ export default function App() {
                 <div className="card" key={s.key}>
                   <small>{s.name}</small>
                   <div className="value" style={{ color: s.color }}>
-                    {latest(s.key).toFixed(s.key === 'aqi' || s.key === 'gas' ? 0 : 1)} <small>{s.unit}</small>
+                    {liveSensorData ? latest(s.key).toFixed(s.key === 'aqi' || s.key === 'gas' ? 0 : 1) : '--'} <small>{s.unit}</small>
                   </div>
                   {s.key === 'aqi' && level(aqi)}
                 </div>
@@ -164,18 +210,18 @@ export default function App() {
 
         {page === 'Alerts' && <div className="card">{alertList}</div>}
 
-        {page === 'Analytics' && (
+       {page === 'Analytics' && liveSensorData && (
           <div className="grid wide">
             {sensors.map((s) => (
               <div className="card" key={s.key}>
                 <small>Average {s.name}</small>
-                <div className="value">{(history[s.key].reduce((a, b) => a + b, 0) / history[s.key].length).toFixed(1)}</div>
-                <small>Peak {Math.max(...history[s.key]).toFixed(1)}</small>
+                <div className="value">{latest(s.key).toFixed(1)}</div>
+                <small>Live reading from Firebase</small>
               </div>
             ))}
           </div>
         )}
-
+{page === 'Analytics' && !liveSensorData && <div className="card">Waiting for sensor data...</div>}
         {page === 'Settings' && (
           <div className="card">
             <h2>Gas alert limit: {limit} ppm</h2>
