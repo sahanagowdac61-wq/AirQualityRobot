@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { database, auth } from './firebase'
-import { ref, onValue } from 'firebase/database'
+import { ref, onValue, set } from 'firebase/database'
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth'
 
 const pages = ['Dashboard', 'Robot Control', 'Sensor Monitoring', 'Alerts', 'Analytics', 'Settings']
@@ -55,38 +55,83 @@ export default function App() {
   const [areas, setAreas] = useState<string[]>([])
   const [newArea, setNewArea] = useState('')
   
-  useEffect(() => {
-    let stopData = () => {}
-    const stopAuth = onAuthStateChanged(auth, (user) => {
-      if (!user) return
-      stopData()
-      stopData = onValue(
-        ref(database, 'sensorData'),
-        (snapshot) => {
-          if (!snapshot.exists()) {
-            setLive(null)
-            return
+ useEffect(() => {
+  let stopData = () => {}
+  let stopRooms = () => {}
+
+  const stopAuth = onAuthStateChanged(auth, (user) => {
+    if (!user) return
+
+    stopData()
+    stopRooms()
+
+    stopRooms = onValue(
+      ref(database, `customerMappings/${user.uid}/rooms`),
+      (snapshot) => {
+       const defaultRooms = [
+  'Living Room',
+  'Bedroom',
+  'Kitchen',
+  'Bathroom',
+  'Hall',
+  'Office',
+]
+
+const savedRooms = snapshot.val()
+
+const currentRooms = Array.isArray(savedRooms)
+  ? savedRooms.filter((room): room is string => typeof room === 'string')
+  : []
+
+const mergedRooms = [...currentRooms]
+
+defaultRooms.forEach((room) => {
+  if (!mergedRooms.some((saved) => saved.toLowerCase() === room.toLowerCase())) {
+    mergedRooms.push(room)
+  }
+})
+
+setAreas(mergedRooms)
+
+if (mergedRooms.length !== currentRooms.length) {
+  set(ref(database, `customerMappings/${user.uid}/rooms`), mergedRooms)
+}
+      },
+      (e) => setError(e.message),
+    )
+
+    stopData = onValue(
+      ref(database, 'sensorData'),
+      (snapshot) => {
+        if (!snapshot.exists()) {
+          setLive(null)
+          return
+        }
+
+        const reading = toReading(snapshot.val())
+        setLive(reading)
+        setUpdated(now())
+
+        setHistory((old) => {
+          const next = { ...old }
+          for (const [key, value] of Object.entries(reading)) {
+            if (value !== undefined) next[key] = [...(next[key] ?? []), value].slice(-30)
           }
-          const reading = toReading(snapshot.val())
-          setLive(reading)
-          setUpdated(now())
-          setHistory((old) => {
-            const next = { ...old }
-            for (const [key, value] of Object.entries(reading)) {
-              if (value !== undefined) next[key] = [...(next[key] ?? []), value].slice(-30)
-            }
-            return next
-          })
-        },
-        (e) => setError(e.message),
-      )
-    })
-    signInAnonymously(auth).catch((e) => setError(e.message))
-    return () => {
-      stopAuth()
-      stopData()
-    }
-  }, [])
+          return next
+        })
+      },
+      (e) => setError(e.message),
+    )
+  })
+
+  signInAnonymously(auth).catch((e) => setError(e.message))
+
+  return () => {
+    stopAuth()
+    stopData()
+    stopRooms()
+  }
+}, [])
 
   const gas = live?.gas
   const gasHigh = gas !== undefined && gas > limit
@@ -231,13 +276,17 @@ export default function App() {
 />
 
 <button
-  onClick={() => {
-    const room = newArea.trim()
-    if (room && !areas.includes(room)) {
-      setAreas((old) => [...old, room])
-      setNewArea('')
-    }
-  }}
+ onClick={() => {
+  const room = newArea.trim()
+  const user = auth.currentUser
+
+  if (room && user && !areas.includes(room)) {
+    const updatedAreas = [...areas, room]
+    setAreas(updatedAreas)
+    set(ref(database, `customerMappings/${user.uid}/rooms`), updatedAreas)
+    setNewArea('')
+  }
+}}
 >
   Add Room
 </button>
