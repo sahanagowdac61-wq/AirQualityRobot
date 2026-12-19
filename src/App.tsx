@@ -49,6 +49,7 @@ export default function App() {
   const [history, setHistory] = useState<History>({})
   const [updated, setUpdated] = useState('--')
   const [error, setError] = useState('')
+  const [mode, setMode] = useState('Auto')
   const [command, setCommand] = useState('Stopped')
   const [limit, setLimit] = useState(500)
   const [alerts, setAlerts] = useState<Alert[]>([])
@@ -222,7 +223,13 @@ if (mergedRooms.length !== currentRooms.length) {
         )}
 
         {page === 'Robot Control' && (
+          
           <div className="card">
+          <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
+  <button onClick={() => setMode('Auto')}>AUTO MODE</button>
+  <button onClick={() => setMode('Manual')}>MANUAL MODE</button>
+</div>
+<p>Current Mode: <b>{mode}</b></p>
             <p><small>Preview only: commands are not sent to the robot yet.</small></p>
             <div className="pad">
               <span /><button onClick={() => setCommand('Forward')}>▲</button><span />
