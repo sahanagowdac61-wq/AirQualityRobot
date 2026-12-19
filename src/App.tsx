@@ -52,7 +52,9 @@ export default function App() {
   const [command, setCommand] = useState('Stopped')
   const [limit, setLimit] = useState(500)
   const [alerts, setAlerts] = useState<Alert[]>([])
-
+  const [areas, setAreas] = useState<string[]>([])
+  const [newArea, setNewArea] = useState('')
+  
   useEffect(() => {
     let stopData = () => {}
     const stopAuth = onAuthStateChanged(auth, (user) => {
@@ -219,7 +221,31 @@ export default function App() {
           <div className="card">
             <h2>Gas alert limit: {limit} ppm</h2>
             <input type="range" min="300" max="700" value={limit} onChange={(e) => setLimit(Number(e.target.value))} />
-          </div>
+          
+          <h3>Customer Room Setup</h3>
+<input
+  type="text"
+  placeholder="Enter room name"
+  value={newArea}
+  onChange={(e) => setNewArea(e.target.value)}
+/>
+
+<button
+  onClick={() => {
+    const room = newArea.trim()
+    if (room && !areas.includes(room)) {
+      setAreas((old) => [...old, room])
+      setNewArea('')
+    }
+  }}
+>
+  Add Room
+</button>
+
+{areas.map((area) => (
+  <p key={area}>📍 {area}</p>
+))}
+        </div>
         )}
       </main>
     </div>
