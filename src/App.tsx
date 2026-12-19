@@ -1,5 +1,23 @@
 
+import { useEffect, useState } from 'react'
+import { database, auth } from './firebase'
+import { ref, onValue } from 'firebase/database'
+import { signInAnonymously, onAuthStateChanged } from 'firebase/auth'
 
+const pages = ['Dashboard', 'Robot Control', 'Sensor Monitoring', 'Alerts', 'Analytics', 'Settings']
+
+const sensors = [
+  { key: 'aqi', fields: ['aqi'], name: 'AQI', unit: '', color: '#f0b70d' },
+  { key: 't', fields: ['temperature', 'temp', 't'], name: 'Temperature', unit: '°C', color: '#2678f3' },
+  { key: 'h', fields: ['humidity', 'h'], name: 'Humidity', unit: '%', color: '#3cc3f5' },
+  { key: 'gas', fields: ['gas', 'mq135', 'gasPpm'], name: 'Gas (MQ-135)', unit: 'ppm', color: '#a98bfa' },
+  { key: 'p25', fields: ['pm25', 'pm2_5', 'p25'], name: 'PM2.5', unit: 'µg/m³', color: '#f0b70d' },
+  { key: 'p10', fields: ['pm10', 'p10'], name: 'PM10', unit: 'µg/m³', color: '#f0b70d' },
+]
+
+type Reading = Record<string, number | undefined>
+type History = Record<string, number[]>
+type Alert = { title: string; time: string }
 const now = () => new Date().toLocaleTimeString()
 
 function toReading(data: Record<string, unknown>): Reading {
@@ -229,22 +247,4 @@ header { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12
 .pad { display: grid; grid-template-columns: repeat(3, 80px); gap: 8px; }
 svg { width: 100%; height: 170px; }
 input { width: 100%; }
-`import { useEffect, useState } from 'react'
-import { database, auth } from './firebase'
-import { ref, onValue } from 'firebase/database'
-import { signInAnonymously, onAuthStateChanged } from 'firebase/auth'
-
-const pages = ['Dashboard', 'Robot Control', 'Sensor Monitoring', 'Alerts', 'Analytics', 'Settings']
-
-const sensors = [
-  { key: 'aqi', fields: ['aqi'], name: 'AQI', unit: '', color: '#f0b70d' },
-  { key: 't', fields: ['temperature', 'temp', 't'], name: 'Temperature', unit: '°C', color: '#2678f3' },
-  { key: 'h', fields: ['humidity', 'h'], name: 'Humidity', unit: '%', color: '#3cc3f5' },
-  { key: 'gas', fields: ['gas', 'mq135', 'gasPpm'], name: 'Gas (MQ-135)', unit: 'ppm', color: '#a98bfa' },
-  { key: 'p25', fields: ['pm25', 'pm2_5', 'p25'], name: 'PM2.5', unit: 'µg/m³', color: '#f0b70d' },
-  { key: 'p10', fields: ['pm10', 'p10'], name: 'PM10', unit: 'µg/m³', color: '#f0b70d' },
-]
-
-type Reading = Record<string, number | undefined>
-type History = Record<string, number[]>
-type Alert = { title: string; time: string }
+`
